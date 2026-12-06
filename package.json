@@ -1,0 +1,14 @@
+{
+  "name": "studycast-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "StudyCast: Zero-cost single-tab remote studying over 3-channel WebSocket + AudioWorklet + free tunnel",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}
