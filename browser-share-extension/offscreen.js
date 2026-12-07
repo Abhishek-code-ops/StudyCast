@@ -57,6 +57,14 @@ function sendJson(obj) {
   }
 }
 
+function streamMeta() {
+  return {
+    mimeType: pickVideoMimeType() || 'video/webm; codecs="vp8"',
+    audioMode: 'pcm',
+    audioSampleRate: audioCtx ? audioCtx.sampleRate : 24000
+  };
+}
+
 function pickVideoMimeType() {
   const candidates = [
     'video/webm; codecs="vp8"',
@@ -188,7 +196,7 @@ function startRecorder() {
 function restartStreamForGuests() {
   if (!stream || viewers <= 0) return;
   if (!wsMedia || wsMedia.readyState !== WebSocket.OPEN) return;
-  sendJson({ type: 'stream_reset', mimeType: pickVideoMimeType() || 'video/webm; codecs="vp8"', audioMode: 'pcm24k' });
+  sendJson({ type: 'stream_reset', ...streamMeta() });
   startRecorder();
 }
 
@@ -340,7 +348,7 @@ function handleRelayMessage(msg) {
     case 'guest_joined':
       viewers = msg.viewers | 0;
       report(viewers > 0 ? 'connected' : 'waiting');
-      sendJson({ type: 'hello', v: 1, caps: caps(), mimeType: pickVideoMimeType() || 'video/webm; codecs="vp8"', audioMode: 'pcm24k' });
+      sendJson({ type: 'hello', v: 1, caps: caps(), ...streamMeta() });
       toBackground({ type: 'guest_ready' });
       if (msg.legacy && stream) restartStreamForGuests();
       break;
@@ -352,12 +360,12 @@ function handleRelayMessage(msg) {
       break;
 
     case 'ready':
-      sendJson({ type: 'hello', v: 1, caps: caps(), mimeType: pickVideoMimeType() || 'video/webm; codecs="vp8"', audioMode: 'pcm24k' });
+      sendJson({ type: 'hello', v: 1, caps: caps(), ...streamMeta() });
       toBackground({ type: 'guest_ready' });
       break;
 
     case 'request_stream':
-      sendJson({ type: 'hello', v: 1, caps: caps(), mimeType: pickVideoMimeType() || 'video/webm; codecs="vp8"', audioMode: 'pcm24k' });
+      sendJson({ type: 'hello', v: 1, caps: caps(), ...streamMeta() });
       toBackground({ type: 'guest_ready' });
       if (stream) restartStreamForGuests();
       break;
@@ -404,7 +412,7 @@ async function startLive(streamId) {
     });
   }
 
-  sendJson({ type: 'caps', caps: caps(), mimeType: pickVideoMimeType() || 'video/webm; codecs="vp8"', audioMode: 'pcm24k' });
+  sendJson({ type: 'caps', caps: caps(), ...streamMeta() });
   if (viewers > 0) restartStreamForGuests();
 }
 

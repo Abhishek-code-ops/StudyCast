@@ -58,6 +58,7 @@ let playAudioCtx = null;
 let playAudioNode = null;
 let playAudioGain = null;
 let audioInitPromise = null;
+let hostSampleRate = 24000;
 
 function requestStreamReset() {
   const now = Date.now();
@@ -336,6 +337,10 @@ function onHostMessage(m) {
     case 'hello':
     case 'caps':
       if (m.mimeType) currentMime = m.mimeType;
+      if (m.audioSampleRate > 0) {
+        hostSampleRate = m.audioSampleRate;
+        if (playAudioNode) playAudioNode.port.postMessage({ type: 'rate', sampleRate: hostSampleRate });
+      }
       caps = { live: !!(m.caps && m.caps.live), control: !!(m.caps && m.caps.control) };
       if (!caps.live) detachStream();
       if (!(caps.control && caps.live) && controlOn) setControl(false, true);
@@ -344,7 +349,11 @@ function onHostMessage(m) {
 
     case 'stream_reset':
       if (m.mimeType) currentMime = m.mimeType;
-      if (playAudioNode) playAudioNode.port.postMessage('reset');
+      if (m.audioSampleRate > 0) hostSampleRate = m.audioSampleRate;
+      if (playAudioNode) {
+        playAudioNode.port.postMessage({ type: 'rate', sampleRate: hostSampleRate });
+        playAudioNode.port.postMessage('reset');
+      }
       resetMediaSource(currentMime);
       break;
 
@@ -440,6 +449,7 @@ async function ensureAudioPlayer() {
       numberOfOutputs: 1,
       outputChannelCount: [2]
     });
+    node.port.postMessage({ type: 'rate', sampleRate: hostSampleRate });
     const gain = ctx.createGain();
     gain.gain.value = wantMuted ? 0 : 1;
     node.connect(gain);
@@ -448,12 +458,9 @@ async function ensureAudioPlayer() {
     playAudioGain = gain;
 
     if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {
-        if (!wantMuted) {
-          toast('Click anywhere to turn on sound.');
-          armUnlock();
-        }
-      });
+      armUnlock();
+      if (!wantMuted) toast('Click anywhere to turn on sound.');
+      ctx.resume().catch(() => {});
     }
   })().finally(() => { audioInitPromise = null; });
 
@@ -752,7 +759,7 @@ function setControl(on, silent) {
   hint.hidden = !on;
   if (on) {
     stage.focus({ preventScroll: true });
-    hint._t = setTimeout(() => { hint.hidden = true; }, 5000);
+    hint._t = setTimeout(() => { hint.hidden = true; }, 2500);
   } else if (!silent) {
     sendControl({ kind: 'release' });
   }
@@ -806,7 +813,7 @@ stage.addEventListener('mousemove', e => {
   if (!p) return;
   if (lastSentMove && Math.abs(p.x - lastSentMove.x) < 0.0015 && Math.abs(p.y - lastSentMove.y) < 0.0015 && !e.buttons) return;
   pendingMove = { ...p, buttons: e.buttons, mods: mods(e) };
-  if (!moveTimer) moveTimer = setTimeout(flushMove, 45);
+  if (!moveTimer) moveTimer = setTimeout(flushMove, e.buttons ? 28 : 45);
 });
 
 let dragging = false;
